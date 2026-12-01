@@ -6,10 +6,12 @@ notebook
 numpy
 pandas
 pip
+pyarrow
 pytest
 python-dotenv
 ruff
 scikit-learn
+scipy
 tqdm
 typer
 -e .
