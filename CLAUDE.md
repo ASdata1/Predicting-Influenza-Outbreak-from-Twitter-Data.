@@ -81,6 +81,9 @@ The derived block is 84 columns, all built in `features.py`:
   ever". The full window is required, which puts its NaN floor at 368 rows (8 weeks × 46 states)
   against the expanding version's 92; flat windows push the sparsest, `prevention_z8`, to 806
   (7.7% of rows). It was built to detect outbreak *onset* and **it does not work** — see Modelling.
+  Its body is near-identical to `add_historical_z`, differing only in a trailing vs an expanding
+  baseline; folding the two into one shared helper was considered and declined, since each reads
+  clearly on its own and the duplication is small.
 - `features.KEYWORD_CATEGORIES` groups 303 of the 525 keywords into 13 **overlapping** categories
   (not a partition: `household` counts towards both `home` and `family`). The remaining ~220 are
   left out as filler (`soon`, `whatever`) or Indonesian/Malay (`sakit`, `panas`, `udah`).
@@ -202,6 +205,16 @@ evaluated** — `run_comparison` drops it internally so no experiment can reach 
 - No hyperparameter tuning, and no persistence/previous-label baseline — past labels are
   off-task as features. For calibration the notebook instead cites §14's measured label
   persistence (P=0.763 given last week positive) as a data property.
+- **`notebooks/model_selection.ipynb` compares logistic against a supervised HMM** whose hidden
+  state is the `outbreak` label (π, A, B counted/fit from the train folds, decoded by forward
+  filtering; at inference the state is inferred from keyword volumes only, so it stays on-task and
+  the HMM code lives in the notebook, not the package). It reuses the same `out_of_fold_predictions`
+  harness, so numbers match the CSV's `cat`/logistic row. Logistic wins (PR-AUC 0.377 vs 0.173,
+  onset 0.103 vs 0.043) though the HMM's transitions do reproduce the 0.763 persistence. Its
+  diagnostics settle *why* and are the reason not to reach for a bigger model: a 0.041
+  in-sample/OOF gap (no overfitting), a flat learning curve, and polynomial/interaction terms that
+  *lower* PR-AUC to ~0.198 all point to the ~4-episode signal as the ceiling. A neural net and a
+  GMM were weighed against this and declined — assume that conclusion holds unless the data changes.
 
 ## Environment & commands
 
@@ -222,6 +235,8 @@ python flu_nowcasting_from_social_media_text/modeling/evaluate.py  # -> reports/
 `requirements.txt` carries `scipy` (reading the `.mat`) and `pyarrow` (parquet) on top of the CCDS defaults.
 
 Ruff: line length 99, isort enabled with `force-sort-within-sections`, and it only lints files under the package directory (not `tests/` or `notebooks/`).
+
+To run a notebook headless (`jupyter nbconvert --to notebook --execute --inplace`), the kernel must be the `.venv`. The machine's default `python3` kernelspec is the system Python, which lacks the editable package, so cell 1 dies on import — and nbconvert still exits 0, so the failure is silent unless you read the log. Register a venv kernelspec (or in an IDE, pick the `.venv` interpreter) before executing.
 
 ## Architecture
 
